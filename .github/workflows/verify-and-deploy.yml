@@ -1,4 +1,4 @@
-name: Verify and publish showcase
+name: Verify and publish RepVision studio
 on:
   push:
     branches: [main]
@@ -31,21 +31,24 @@ jobs:
       - name: Build studio
         working-directory: frontend
         run: npm run build
+        env:
+          VITE_REPOSITORY: ${{ github.repository }}
       - name: Exercise the studio and capture screenshots
         shell: pwsh
         run: |
           ./.venv/Scripts/python -m pip install playwright==1.55.0
           ./.venv/Scripts/python -m playwright install chromium
-          Start-Process ./.venv/Scripts/python.exe -ArgumentList '-m','uvicorn','tests.browser_server:app','--app-dir','backend' -WindowStyle Hidden
           Start-Process node -ArgumentList 'node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','4173','--strictPort' -WorkingDirectory frontend -WindowStyle Hidden
+          $repository = $env:GITHUB_REPOSITORY
+          $sitePath = '/' + $repository.Split('/')[1] + '/'
           $ready = $false
           foreach ($attempt in 1..60) {
             try {
-              $ready = (Invoke-RestMethod http://127.0.0.1:4173/api/health).status -eq 'ok'
+              $ready = (Invoke-WebRequest "http://127.0.0.1:4173$sitePath" -UseBasicParsing).StatusCode -eq 200
               if ($ready) { break }
             } catch { Start-Sleep -Seconds 1 }
           }
-          if (!$ready) { throw 'Studio proxy and test backend did not start' }
+          if (!$ready) { throw 'Studio preview did not start' }
           ./.venv/Scripts/python scripts/browser_check.py
       - name: Build showcase
         working-directory: showcase
@@ -55,7 +58,7 @@ jobs:
           VITE_REPOSITORY: ${{ github.repository }}
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: showcase/dist
+          path: frontend/dist
   deploy:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: windows

@@ -1,0 +1,13 @@
+.venv/
+.deps/
+node_modules/
+dist/
+__pycache__/
+.pytest_cache/
+*.pyc
+*.db*
+.env
+*.task
+*.partial
+*.log
+RepVision-source.zip
